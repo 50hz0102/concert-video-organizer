@@ -12,8 +12,11 @@ If you regularly go to live shows and music festivals, your phone fills up with 
 
 - **Traditional audio fingerprinting (Shazam / AcoustID) struggles on live rock & shoegaze** because tempo, reverb, distortion, and crowd noise differ completely from studio masters.
 - **Uploading hundreds of GB of videos to cloud AI is slow, expensive, and private.**
+- **Purely automated scripts also have hard limits**: pure instrumental sets (jazz, post-rock, ambient, shoegaze walls of sound) have no lyrics to match, and back-to-back music festival stages often fall within the same 35-minute window.
 
-`concert-video-organizer` flips the problem around: it extracts QuickTime timestamps + GPS + short audio clips natively via macOS `AVFoundation`, transcribes lyrics **100% locally on your Mac GPU** via `whisper.cpp`, votes on the band across all clips from the same show, and renames every clip cleanly.
+`concert-video-organizer` solves this with a **two-stage human + AI workflow**:
+1. **Stage 1 (100% Local, Zero API Cost)**: Extracts timestamps, GPS, and audio clips natively via macOS `AVFoundation`, deduplicates across folders, transcribes locally on your Mac GPU with `whisper.cpp`, and clusters shows automatically.
+2. **Stage 2 (5 Minutes, Text-Only Refinement)**: Feeds only a tiny anonymized text summary (`复查用纯文字摘要.txt`, a few KB — zero video uploads) plus optional festival timetable screenshots to any AI assistant to hit ~99% band accuracy.
 
 ### Before vs. After
 
@@ -87,14 +90,34 @@ python3 src/organize_concerts.py \
 
 ---
 
-## Two-Stage Workflow for Large Libraries (500–1,000+ Clips)
+## Two-Stage Human + AI Workflow (Recommended for 100–1,000+ Clips)
 
-Offline recognition alone typically achieves high accuracy on clear vocal shows, while pure instrumental sets (post-rock, jazz, ambient, shoegaze walls of sound) or multi-stage music festivals need a fast second pass:
+### Stage 1 · Local Offline Batching (Zero AI Quota)
+Run `2_一键整理演出视频.command` (or `src/organize_concerts.py`) across your folders. It does all the heavy lifting locally and outputs two clean handoff files:
+- **`场次乐队清单.csv`**: Editable session table — fill in any pure-instrumental band names and re-run in seconds using cached transcripts.
+- **`复查用纯文字摘要.txt`**: Compact, anonymized text summary (date, exact timestamp, city/festival, auto-guess, and short Whisper lyric snippet — **no local paths or exact GPS**).
 
-1. **Stage 1 (0 Cost, Local)**: Run the offline tool overnight or while away. It deduplicates, extracts timestamps/cities, transcribes locally, and caches everything.
-2. **Stage 2 (5 Minutes, Text-Only)**: Open `场次乐队清单.csv` to fill in instrumental bands, or paste `复查用纯文字摘要.txt` + festival timetable screenshots to any AI assistant to split back-to-back festival sets and recover missed songs.
+### Stage 2 · Text-Only Review + Festival Timetables (5 Minutes)
+Instead of uploading gigabytes of video, drop **`复查用纯文字摘要.txt`** into any AI chat tool (ChatGPT / Claude / Gemini / Antigravity):
+1. **Fix false matches & recover vocal songs**: Cross-check concert dates and lyric snippets to fix misidentified bands, recover muffled vocal tracks, and separate accidental travel/daily clips.
+2. **Split multi-stage festivals effortlessly**: Attach screenshots of a festival's official timetable so the AI can match your exact timestamps to the right stage and artist.
+3. **Fill in pure instrumental shows**: Give a one-line note (e.g. *"May 10 was Band X, Sep 20 was Band Y"*) and apply via `场次乐队清单.csv` (or an APFS clone script) in 2 seconds without touching originals.
 
-Full walkthrough & ready-to-copy prompt template: [docs/ai-review-workflow.md](docs/ai-review-workflow.md)
+> **Ready-to-copy prompt for Stage 2** (full guide in [docs/ai-review-workflow.md](docs/ai-review-workflow.md)):
+> ```text
+> Below is a text-only summary of my live concert videos (date, exact timestamp, city/festival, current auto-guess, and local Whisper lyric transcript).
+> Please help me review and fix:
+> 1. Any misidentified bands (cross-check lyric fragments against concert dates & festival schedules).
+> 2. Back-to-back festival sets merged into one session.
+> 3. Unmatched clips whose lyric fragments clearly match a real song by that band (do NOT guess if uncertain — keep uncertain ones as 待确认).
+> 4. Any non-concert daily/chat clips mixed in.
+> ```
+
+### Real-World Benchmark (Apple M1, 8 GB RAM)
+Tested on a **1,054-video personal archive** spanning 7 years of solo shows and international music festivals:
+- **Deduplication**: Automatically removed **350** byte-identical duplicates across 3 folders before transcription.
+- **Local Whisper speed**: ~8–10 sec/video (cached permanently for instant resume & re-runs).
+- **Two-stage accuracy**: **99%** of concert videos organized into exact `{Band} {YYYY-MM-DD} {Location}` folders, with zero cloud video uploads and zero transcription API cost.
 
 ---
 
